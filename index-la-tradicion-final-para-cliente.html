@@ -1,0 +1,903 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>La Tradición Cenaduría — Sistema</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <style>
+        :root {
+            --bg: #0b0f17; --card: #131b29; --card-2: #192436; --input: #1e293b;
+            --primary: #f59e0b; --primary-hover: #d97706; --success: #10b981;
+            --info: #38bdf8; --danger: #ef4444; --text: #f8fafc;
+            --muted: #94a3b8; --border: #2c3a4f;
+        }
+        * { box-sizing: border-box; font-family: 'Segoe UI', system-ui, sans-serif; }
+        body { margin: 0; background: var(--bg); color: var(--text); }
+        header { background: linear-gradient(135deg,#1f1409 0%,#131b29 55%,#0f172a 100%); border-bottom: 3px solid var(--primary); padding: 18px 22px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; }
+        header h1 { margin: 0; font-size: 1.45rem; color: var(--primary); }
+        header p { margin: 4px 0 0; font-size: 0.85rem; color: var(--muted); }
+        .date-bar { display: flex; align-items: center; gap: 10px; background: var(--card); border: 1px solid var(--border); padding: 8px 12px; border-radius: 10px; flex-wrap: wrap; }
+        .date-bar label { font-size: 0.82rem; color: var(--muted); }
+        .date-bar input[type="date"] { padding: 6px 10px; font-size: 0.88rem; background: var(--input); border: 1px solid #475569; color: var(--text); border-radius: 7px; }
+        .tabs { display: flex; background: #090d14; border-bottom: 1px solid var(--border); overflow-x: auto; }
+        .tab-btn { flex: 1; padding: 14px 16px; background: none; border: none; color: var(--muted); font-weight: 700; font-size: 0.92rem; cursor: pointer; border-bottom: 3px solid transparent; white-space: nowrap; }
+        .tab-btn.active { color: var(--primary); border-bottom-color: var(--primary); background: rgba(245,158,11,0.09); }
+        .container { max-width: 1220px; margin: 22px auto; padding: 0 16px; }
+        .tab-panel { display: none; } .tab-panel.active { display: block; }
+        .grid-2 { display: grid; grid-template-columns: repeat(auto-fit,minmax(340px,1fr)); gap: 18px; }
+        .grid-3 { display: grid; grid-template-columns: repeat(auto-fit,minmax(220px,1fr)); gap: 14px; }
+        .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 18px; margin-bottom: 18px; }
+        .card h2 { margin: 0 0 14px; padding-bottom: 10px; border-bottom: 1px solid var(--border); font-size: 1.1rem; }
+        .form-group { margin-bottom: 13px; }
+        label { display: block; margin-bottom: 5px; font-size: 0.85rem; color: #cbd5e1; font-weight: 600; }
+        input, select, textarea { width: 100%; padding: 10px 12px; background: var(--input); border: 1px solid #475569; color: var(--text); border-radius: 8px; font-size: 0.94rem; }
+        input:focus, select:focus { outline: none; border-color: var(--primary); }
+        .btn { padding: 10px 14px; border: none; border-radius: 8px; font-weight: 700; font-size: 0.9rem; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; width: 100%; transition: 0.15s; }
+        .btn-primary { background: var(--primary); color: #111827; }
+        .btn-primary:hover { background: var(--primary-hover); color: #fff; }
+        .btn-success { background: var(--success); color: #052e16; }
+        .btn-info { background: var(--info); color: #082f49; }
+        .btn-danger { background: var(--danger); color: #fff; width: auto; padding: 6px 10px; font-size: 0.8rem; }
+        .item-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; background: var(--card-2); border: 1px solid var(--border); padding: 10px 12px; border-radius: 8px; margin-bottom: 8px; }
+        .item-meta { font-size: 0.8rem; color: var(--muted); }
+        .nota-box { background: #090d14; border-left: 4px solid var(--primary); border-radius: 8px; padding: 14px; font-family: ui-monospace,monospace; white-space: pre-wrap; font-size: 0.82rem; line-height: 1.45; color: #e2e8f0; min-height: 80px; }
+        .kpi { background: var(--card-2); border: 1px solid var(--border); border-radius: 10px; padding: 14px; text-align: center; }
+        .kpi .lbl { font-size: 0.75rem; color: var(--muted); text-transform: uppercase; }
+        .kpi .val { font-size: 1.45rem; font-weight: 800; margin-top: 6px; }
+        .table-wrap { overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { padding: 10px; border-bottom: 1px solid var(--border); text-align: left; font-size: 0.88rem; }
+        th { color: var(--muted); background: rgba(9,13,20,0.7); }
+        td.num { text-align: right; font-variant-numeric: tabular-nums; }
+        th.num { text-align: right; }
+        .badge { padding: 4px 8px; border-radius: 6px; font-size: 0.75rem; font-weight: 700; }
+        .badge-ok { background: rgba(16,185,129,0.18); color: var(--success); }
+        .badge-low { background: rgba(239,68,68,0.2); color: var(--danger); }
+        .badge-folio { background: rgba(56,189,248,0.15); color: var(--info); font-family: monospace; }
+        .alert-inline { background: rgba(239,68,68,0.12); border: 1px solid var(--danger); color: #fca5a5; padding: 10px 14px; border-radius: 8px; font-size: 0.88rem; margin-bottom: 14px; }
+        .cat-line { display: flex; justify-content: space-between; font-size: 0.88rem; padding: 4px 0; border-bottom: 1px dashed var(--border); }
+        .login-wrap { display: flex; align-items: center; justify-content: center; min-height: 100vh; padding: 20px; }
+        .login-card { background: var(--card); border: 2px solid var(--primary); border-radius: 16px; padding: 32px; max-width: 420px; width: 100%; }
+        .login-card h1 { color: var(--primary); text-align: center; margin: 0 0 8px; }
+        .login-card p.sub { color: var(--muted); text-align: center; margin: 0 0 24px; font-size: 0.9rem; }
+        .login-tabs { display: flex; gap: 8px; margin-bottom: 20px; }
+        .login-tabs button { flex: 1; padding: 10px; background: var(--input); border: 1px solid var(--border); color: var(--muted); border-radius: 8px; cursor: pointer; font-weight: 700; }
+        .login-tabs button.active { background: var(--primary); color: #111827; border-color: var(--primary); }
+        .msg-box { padding: 10px 14px; border-radius: 8px; font-size: 0.88rem; margin-bottom: 14px; display: none; }
+        .msg-box.show { display: block; }
+        .msg-error { background: rgba(239,68,68,0.15); color: #fca5a5; border: 1px solid var(--danger); }
+        .msg-ok { background: rgba(16,185,129,0.15); color: #6ee7b7; border: 1px solid var(--success); }
+        .hidden { display: none !important; }
+        .loading { text-align: center; padding: 60px 20px; color: var(--muted); }
+        @media (max-width: 600px) { .grid-2, .grid-3 { grid-template-columns: 1fr; } }
+        
+        /* ESTILO PARA LOS BOTONES DE TIPO DE SERVICIO */
+        .btn-group { display: flex; gap: 10px; margin-bottom: 15px; }
+        .btn-tipo { flex: 1; padding: 12px; border: 2px solid var(--border); background: var(--input); color: var(--muted); border-radius: 8px; font-weight: bold; cursor: pointer; transition: 0.2s; text-align: center; }
+        .btn-tipo.active { border-color: var(--primary); background: rgba(245,158,11,0.1); color: var(--primary); }
+    </style>
+</head>
+<body>
+
+<div id="vista-login" class="login-wrap">
+    <div class="login-card">
+        <h1>🍲 La Tradición</h1>
+        <p class="sub">Sistema de Órdenes, Inventario y Corte</p>
+        <div class="login-tabs">
+            <button id="tab-login" class="active" onclick="mostrarTabLogin('login')">Iniciar sesión</button>
+            <button id="tab-registro" onclick="mostrarTabLogin('registro')">Crear cuenta</button>
+        </div>
+        <div id="msg-login" class="msg-box"></div>
+        <div id="form-login">
+            <div class="form-group"><label>Email:</label><input type="email" id="login-email" placeholder="tu@correo.com"></div>
+            <div class="form-group"><label>Contraseña:</label><input type="password" id="login-password" placeholder="••••••••"></div>
+            <button class="btn btn-primary" onclick="hacerLogin()">Entrar</button>
+        </div>
+        <div id="form-registro" class="hidden">
+            <div class="form-group"><label>Nombre del negocio:</label><input type="text" id="reg-negocio" placeholder="Ej. La Tradición Cenaduría"></div>
+            <div class="form-group"><label>Email:</label><input type="email" id="reg-email" placeholder="tu@correo.com"></div>
+            <div class="form-group"><label>Contraseña (mín. 6 caracteres):</label><input type="password" id="reg-password" placeholder="••••••••"></div>
+            <button class="btn btn-success" onclick="hacerRegistro()">Crear cuenta gratis</button>
+        </div>
+        <p class="item-meta" style="margin-top: 20px; text-align: center; font-size: 0.75rem;">Tus datos están encriptados y aislados. Solo tú puedes verlos.</p>
+    </div>
+</div>
+
+<div id="vista-app" class="hidden">
+    <header>
+        <div>
+            <h1>🍲 La Tradición Cenaduría</h1>
+            <p id="header-negocio">Cargando...</p>
+        </div>
+        <div class="date-bar">
+            <label>Día:</label>
+            <input type="date" id="fecha-operacion" onchange="cambiarFechaOperacion()">
+            <button class="btn btn-danger" style="width:auto; padding:6px 12px; font-size:0.8rem;" onclick="cerrarSesion()">Salir</button>
+        </div>
+    </header>
+
+    <nav class="tabs">
+        <button class="tab-btn active" onclick="abrirPestana('panel-ordenes', this)">📝 Órdenes</button>
+        <button class="tab-btn" onclick="abrirPestana('panel-inventario', this)">📦 Inventario</button>
+        <button class="tab-btn" onclick="abrirPestana('panel-corte', this)">💵 Corte</button>
+        <button class="tab-btn" onclick="abrirPestana('panel-reporte', this)">📊 Reporte</button>
+    </nav>
+
+    <main class="container">
+        <div id="loading-app" class="loading">Cargando datos...</div>
+
+        <section id="panel-ordenes" class="tab-panel active">
+            <div class="grid-2">
+                <div class="card">
+                    <h2>➕ Nueva Orden</h2>
+                    
+                    <!-- DOS BOTONES PARA SELECCIONAR EL TIPO DE SERVICIO -->
+                    <label>Tipo de Servicio:</label>
+                    <div class="btn-group">
+                        <button type="button" class="btn-tipo active" id="btn-local" onclick="setTipoServicio('Consumo en Establecimiento')">🍽️ Local / Mesa</button>
+                        <button type="button" class="btn-tipo" id="btn-llevar" onclick="setTipoServicio('Para Llevar')">🥡 Para Llevar</button>
+                    </div>
+                    <select id="orden-tipo-servicio" style="display:none;"><option value="Consumo en Establecimiento">Consumo en Establecimiento</option><option value="Para Llevar">Para Llevar</option></select>
+
+                    <div class="form-group"><label>Cliente / Mesa:</label><input type="text" id="orden-cliente" placeholder="Ej. Señor Luis / Mesa 3"></div>
+                    <div class="grid-2">
+                        <div class="form-group"><label>Platillo:</label><select id="orden-platillo" onchange="actualizarVistaPreviaItem()"></select></div>
+                        <div class="form-group"><label>Cantidad:</label><select id="orden-cantidad" onchange="actualizarVistaPreviaItem()"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>8</option><option>10</option></select></div>
+                    </div>
+                    
+                    <div class="grid-2">
+                        <div class="form-group">
+                            <label>Extras (Cantidad):</label>
+                            <input type="number" id="orden-extra-cant" min="0" value="0" oninput="actualizarVistaPreviaItem()" placeholder="0">
+                        </div>
+                        <div class="form-group">
+                            <label>Precio c/u ($):</label>
+                            <input type="number" id="orden-extra-precio" min="0" value="10" oninput="actualizarVistaPreviaItem()" placeholder="10">
+                        </div>
+                    </div>
+
+                    <div class="form-group" id="group-precio-manual" style="display: none;">
+                        <label style="color: var(--primary); font-weight: bold;">Precio Manual ($):</label>
+                        <input type="number" id="orden-precio-manual" min="0" step="0.5" value="0" oninput="actualizarVistaPreviaItem()" placeholder="0.00">
+                    </div>
+
+                    <div class="grid-2">
+                        <div class="form-group">
+                            <label>Método de Pago:</label>
+                            <select id="orden-pago">
+                                <option>Efectivo</option>
+                                <option>Tarjeta de crédito</option>
+                                <option>Tarjeta de débito</option>
+                                <option>Transferencia bancaria</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>&nbsp;</label>
+                            <div class="item-row" style="margin-bottom:0;">
+                                <span>Subtotal:</span>
+                                <strong style="color: var(--primary);" id="preview-item-subtotal">$0.00</strong>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="item-row">
+                        <div><strong id="preview-item-nombre">Elige un platillo</strong><div class="item-meta" id="preview-item-detalle"></div></div>
+                    </div>
+                    <button class="btn btn-info" onclick="agregarPlatilloAOrden()" style="margin-bottom: 14px;">+ Agregar platillo</button>
+                    <div class="form-group"><label>Detalle de la orden actual:</label><div id="lista-orden-actual"><div class="item-meta">Sin platillos aún.</div></div></div>
+                    
+                    <div class="form-group"><label>Notas:</label><input type="text" id="orden-notas" placeholder="Ej. sin cebolla"></div>
+                    <div class="form-group"><label>Teléfono del Cliente:</label><input type="tel" id="orden-telefono-cliente" placeholder="Ej. 7151590404"></div>
+                    <div class="form-group"><label>Dirección de Entrega:</label><input type="text" id="orden-direccion" placeholder="Ej. Calle Morelos #123"></div>
+
+                    <div class="grid-2">
+                        <div class="form-group"><label>Propina ($):</label><input type="number" id="orden-propina" min="0" step="0.5" value="0" oninput="renderOrdenEnCurso()"></div>
+                        <div class="form-group"><label>&nbsp;</label><div class="item-row" style="margin-bottom:0;"><strong>Total:</strong><strong style="color: var(--success); font-size:1.15rem;" id="total-orden-actual">$0.00</strong></div></div>
+                    </div>
+                    <button class="btn btn-primary" onclick="guardarOrden()">✅ Registrar Orden</button>
+                </div>
+
+                <div class="card">
+                    <h2>🧾 Nota del Cliente</h2>
+                    <div class="form-group"><label>Ver orden:</label><select id="selector-nota-orden" onchange="renderNotaSeleccionada()"></select></div>
+                    <div class="form-group"><label>Teléfono WhatsApp (opcional, para enviar):</label><input type="tel" id="wa-telefono" placeholder="Ej. 7151590404"></div>
+                    <div class="nota-box" id="texto-nota-cliente">Selecciona una orden.</div>
+                    <div class="grid-3" style="margin-top:14px;">
+                        <button class="btn btn-primary" onclick="imprimirNota()">🖨️ Imprimir</button>
+                        <button class="btn btn-info" onclick="descargarNotaTxt()">⬇️ Descargar</button>
+                        <button class="btn btn-success" onclick="enviarNotaWhatsApp()">📲 WhatsApp</button>
+                    </div>
+                </div>
+            </div>
+            <div class="card">
+                <h2>📋 Órdenes del Día</h2>
+                <div class="table-wrap">
+                    <table><thead><tr><th>Folio</th><th>Hora</th><th>Cliente</th><th>Tipo</th><th>Detalle</th><th>Pago</th><th class="num">Total</th><th>Acción</th></tr></thead><tbody id="tabla-ordenes-dia"></tbody></table>
+                </div>
+            </div>
+        </section>
+
+        <section id="panel-inventario" class="tab-panel">
+            <div class="grid-2">
+                <div class="card">
+                    <h2>📦 Registrar Stock</h2>
+                    <div class="form-group"><label>Insumo:</label><input type="text" id="inv-insumo" placeholder="Ej. Maíz pozolero"></div>
+                    <div class="grid-2">
+                        <div class="form-group"><label>Stock inicial:</label><input type="number" id="inv-stock-inicial" min="0" value="0"></div>
+                        <div class="form-group"><label>Mínimo alerta:</label><input type="number" id="inv-minimo" min="0" value="5"></div>
+                    </div>
+                    <button class="btn btn-primary" onclick="guardarStockDiario()">💾 Guardar</button>
+                </div>
+                <div class="card">
+                    <h2>🔄 Movimiento</h2>
+                    <div class="form-group"><label>Insumo:</label><select id="mov-insumo"></select></div>
+                    <div class="grid-2">
+                        <div class="form-group"><label>Tipo:</label><select id="mov-tipo"><option value="entrada">Entrada (+)</option><option value="salida">Salida (-)</option></select></div>
+                        <div class="form-group"><label>Cantidad:</label><input type="number" id="mov-cantidad" min="1" value="1"></div>
+                    </div>
+                    <div class="form-group"><label>Motivo:</label><input type="text" id="mov-motivo" placeholder="Ej. Surtido"></div>
+                    <button class="btn btn-info" onclick="registrarMovimientoDiario()">⚡ Aplicar</button>
+                </div>
+            </div>
+            <div class="card">
+                <h2>📊 Stock</h2>
+                <div class="table-wrap"><table><thead><tr><th>Insumo</th><th class="num">Inicial</th><th class="num">Entradas</th><th class="num">Salidas</th><th class="num">Actual</th><th>Estado</th><th>Acción</th></tr></thead><tbody id="tabla-stock-dia"></tbody></table></div>
+            </div>
+            <div class="card">
+                <h2>🗂️ Bitácora</h2>
+                <div class="table-wrap"><table><thead><tr><th>Hora</th><th>Insumo</th><th>Tipo</th><th class="num">Cant.</th><th>Motivo</th></tr></thead><tbody id="tabla-movimientos-dia"></tbody></table></div>
+            </div>
+        </section>
+
+        <section id="panel-corte" class="tab-panel">
+            <div class="grid-3" style="margin-bottom:18px;">
+                <div class="kpi"><div class="lbl">Órdenes</div><div class="val" style="color:var(--info);" id="corte-num-ordenes">0</div></div>
+                <div class="kpi"><div class="lbl">Efectivo</div><div class="val" style="color:var(--primary);" id="corte-efectivo">$0.00</div></div>
+                <div class="kpi"><div class="lbl">Tarjetas</div><div class="val" style="color:#c084fc;" id="corte-tarjetas">$0.00</div></div>
+                <div class="kpi"><div class="lbl">Transferencia</div><div class="val" style="color:var(--success);" id="corte-transferencia">$0.00</div></div>
+            </div>
+            <div class="grid-2">
+                <div class="card">
+                    <h2>💵 Cuadre</h2>
+                    <div class="item-row"><span>Total ventas:</span><strong id="corte-total-ventas">$0.00</strong></div>
+                    <div class="item-row"><span>Propinas:</span><strong id="corte-propinas">$0.00</strong></div>
+                    <div class="item-row"><span>Gastos:</span><strong style="color:var(--danger);" id="corte-total-gastos">$0.00</strong></div>
+                    <div class="form-group" style="margin-top:12px;"><label>Efectivo contado:</label><input type="number" id="corte-efectivo-contado" min="0" step="0.5" placeholder="0.00" oninput="actualizarEfectivoContado(this.value)"></div>
+                    <div class="item-row"><span>Esperado (Efectivo):</span><strong id="corte-efectivo-esperado">$0.00</strong></div>
+                    <div class="item-row"><span>Diferencia:</span><strong id="corte-diferencia">$0.00</strong></div>
+                    <hr style="border:0;border-top:1px solid var(--border);margin:16px 0;">
+                    <div class="form-group"><label>Gasto / retiro:</label><input type="text" id="gasto-concepto" placeholder="Ej. Gas"></div>
+                    <div class="form-group"><label>Monto:</label><input type="number" id="gasto-monto" min="1" step="0.5" placeholder="0.00"></div>
+                    <button class="btn btn-primary" onclick="agregarGastoDia()">➕ Registrar Gasto</button>
+                </div>
+                <div class="card">
+                    <h2>📄 Resumen</h2>
+                    <div class="nota-box" id="resumen-corte-txt"></div>
+                    <div class="form-group" style="margin-top:14px;"><label>Desglose por categoría:</label><div id="corte-desglose-categorias"></div></div>
+                    <div class="grid-2" style="margin-top:14px;">
+                        <button class="btn btn-success" onclick="descargarCorteTxt()">⬇️ Descargar</button>
+                        <button class="btn btn-info" onclick="window.print()">🖨️ Imprimir</button>
+                    </div>
+                </div>
+            </div>
+            <div class="card">
+                <h2>🧾 Gastos</h2>
+                <div class="table-wrap"><table><thead><tr><th>Hora</th><th>Concepto</th><th class="num">Monto</th><th>Acción</th></tr></thead><tbody id="tabla-gastos-dia"></tbody></table></div>
+            </div>
+            <div class="card">
+                <h2>🔒 Cierre</h2>
+                <div class="grid-2">
+                    <button class="btn btn-primary" onclick="cerrarDia()">🔒 Cerrar Día</button>
+                    <button class="btn btn-danger" onclick="reabrirDia()">🔓 Reabrir Día</button>
+                </div>
+            </div>
+        </section>
+
+        <section id="panel-reporte" class="tab-panel">
+            <div class="card">
+                <h2>📊 Reporte de ventas — por fechas</h2>
+                <p style="color:var(--muted);font-size:0.9rem;margin-top:-8px">Elige un periodo, por ejemplo los últimos 3 meses, y te suma todas las ventas de esos días. No necesitas sumar día por día.</p>
+                <div class="grid-3">
+                    <div class="form-group"><label>Desde:</label><input type="date" id="rep-desde"></div>
+                    <div class="form-group"><label>Hasta:</label><input type="date" id="rep-hasta"></div>
+                    <div class="form-group"><label>&nbsp;</label><button class="btn btn-primary" onclick="generarReporte()">📊 Generar reporte</button></div>
+                </div>
+                <div class="grid-3" style="margin-bottom:12px">
+                    <button class="btn btn-info" onclick="reporteUltimos(30)">Últimos 30 días</button>
+                    <button class="btn btn-info" onclick="reporteUltimos(90)">Últimos 3 meses</button>
+                    <button class="btn btn-info" onclick="reporteUltimos(180)">Últimos 6 meses</button>
+                </div>
+                <div id="rep-resultado"><div class="item-meta">Elige un periodo y pulsa Generar reporte.</div></div>
+            </div>
+            <div class="card">
+                <h2>📄 Resumen para imprimir / descargar</h2>
+                <div class="nota-box" id="rep-txt">Sin reporte aún.</div>
+                <div class="grid-2" style="margin-top:14px">
+                    <button class="btn btn-success" onclick="descargarReporteTxt()">⬇️ Descargar reporte</button>
+                    <button class="btn btn-info" onclick="window.print()">🖨️ Imprimir</button>
+                </div>
+            </div>
+        </section>
+    </main>
+</div>
+
+<script>
+const SUPABASE_URL = 'https://vntrhggrgyrxcfrethkp.supabase.co';
+const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZudHJoZ2dyZ3lyeGNmcmV0aGtwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTUyODgwNDMsImV4cCI6MjExMDg2NDA0M30.4nCSsw2f23nc8jOVHI_X58wA4WWH_a1yndX_iqbhr8k';
+const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+const MENU = [
+    { categoria:"Enchiladas", nombre:"Enchiladas con menudencias", precio_local:120, precio_llevar:125 },
+    { categoria:"Enchiladas", nombre:"Enchiladas con pieza de pollo", precio_local:120, precio_llevar:125 },
+    { categoria:"Enchiladas", nombre:"Enchiladas con patita en vinagre", precio_local:120, precio_llevar:125 },
+    { categoria:"Enchiladas", nombre:"Enchiladas rellenas (deshebrada/picadillo/pollo)", precio_local:120, precio_llevar:125 },
+    { categoria:"Enchiladas", nombre:"Enchiladas sencillas", precio_local:70, precio_llevar:75 },
+    { categoria:"Tacos dorados", nombre:"Orden de tacos dorados (deshebrada/picadillo/pollo)", precio_local:60, precio_llevar:65 },
+    { categoria:"Quesadillas", nombre:"Orden de quesadillas (deshebrada/picadillo/pollo)", precio_local:65, precio_llevar:70 },
+    { categoria:"Pambazo", nombre:"Pambazo (deshebrada/picadillo/pollo)", precio_local:40, precio_llevar:40 },
+    { categoria:"Pambazo", nombre:"Pambazo de pata", precio_local:55, precio_llevar:60 },
+    { categoria:"Tostada", nombre:"Tostada (deshebrada/picadillo/pollo)", precio_local:30, precio_llevar:35 },
+    { categoria:"Tostada", nombre:"Tostada de pata", precio_local:45, precio_llevar:50 },
+    { categoria:"Tostada", nombre:"Tostada sencilla", precio_local:20, precio_llevar:25 },
+    { categoria:"Sope", nombre:"Sope sencillo", precio_local:20, precio_llevar:25 },
+    { categoria:"Sope", nombre:"Sope (deshebrada/picadillo/pollo)", precio_local:30, precio_llevar:35 },
+    { categoria:"Sope", nombre:"Sope de pata", precio_local:45, precio_llevar:50 },
+    { categoria:"Pozole", nombre:"Pozole", n_local:"Pozole Grande", n_llevar:"Pozole 1L", precio_local:80, precio_llevar:120 },
+    { categoria:"Pozole", nombre:"Pozole", n_local:"Pozole Chico", n_llevar:"Pozole 1/2 L", precio_local:60, precio_llevar:60 },
+    { categoria:"Pozole", nombre:"Orden de patitas en vinagre", precio_local:110, precio_llevar:110 },
+    { categoria:"Pozole", nombre:"Orden de papas", precio_local:45, precio_llevar:50 },
+    { categoria:"Pozole", nombre:"Orden de tostadas solas", precio_local:15, precio_llevar:15 },
+    { categoria:"Bebidas", nombre:"Refresco", precio_local:35, precio_llevar:35 },
+    { categoria:"Bebidas", nombre:"Agua embotellada", precio_local:20, precio_llevar:20 },
+    { categoria:"Bebidas", nombre:"Agua de sabor (Vaso)", precio_local:25, precio_llevar:null },
+    { categoria:"Bebidas", nombre:"Agua de sabor 1L", precio_local:50, precio_llevar:45 },
+    { categoria:"Bebidas", nombre:"Agua de sabor 2L", precio_local:80, precio_llevar:80 },
+    { categoria:"Bebidas", nombre:"Agua de sabor 4L", precio_local:110, precio_llevar:110 },
+    { categoria:"Bebidas", nombre:"Cerveza de lata", precio_local:50, precio_llevar:null },
+    { categoria:"Bebidas", nombre:"Cerveza preparada", precio_local:60, precio_llevar:null },
+    { categoria:"Bebidas", nombre:"Café", precio_local:20, precio_llevar:null },
+    { categoria:"Bebidas", nombre:"Té", precio_local:20, precio_llevar:null },
+    { categoria:"Especial", nombre:"Otros", precio_local:0, precio_llevar:0 }
+];
+
+let businessId = null;
+let currentDay = null;
+let ordenEnCursoItems = [];
+let cacheOrders = [], cacheStock = [], cacheMovs = [], cacheGastos = [];
+let realtimeChannel = null;
+let menuActual = [];
+
+const $ = id => document.getElementById(id);
+const hoy = () => { const d=new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; };
+const hora = () => new Date().toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit'});
+const money = n => `$${(Number(n)||0).toFixed(2)}`;
+function lineaTicket(izq, der, ancho=40) { izq=String(izq); der=String(der); return izq + ' '.repeat(Math.max(1, ancho-izq.length-der.length)) + der; }
+
+// NUEVA FUNCIÓN PARA CAMBIAR ENTRE BOTONES
+function setTipoServicio(tipo) {
+    $('orden-tipo-servicio').value = tipo;
+    if (tipo === 'Consumo en Establecimiento') {
+        $('btn-local').classList.add('active');
+        $('btn-llevar').classList.remove('active');
+    } else {
+        $('btn-llevar').classList.add('active');
+        $('btn-local').classList.remove('active');
+    }
+    cambiarTipoServicio();
+}
+
+function mostrarTabLogin(tab) {
+    $('tab-login').classList.toggle('active', tab==='login');
+    $('tab-registro').classList.toggle('active', tab==='registro');
+    $('form-login').classList.toggle('hidden', tab!=='login');
+    $('form-registro').classList.toggle('hidden', tab!=='registro');
+    $('msg-login').classList.remove('show');
+}
+function msgLogin(txt, tipo='error') {
+    const box = $('msg-login'); box.textContent = txt;
+    box.className = `msg-box show ${tipo==='error'?'msg-error':'msg-ok'}`;
+}
+
+async function hacerLogin() {
+    const email = $('login-email').value.trim(); const pass = $('login-password').value;
+    if (!email || !pass) return msgLogin('Llena email y contraseña.');
+    msgLogin('Entrando...', 'ok');
+    const { data, error } = await sb.auth.signInWithPassword({ email, password: pass });
+    if (error) return msgLogin(error.message);
+    await entrarApp(data.user);
+}
+
+async function hacerRegistro() {
+    const negocio = $('reg-negocio').value.trim(); const email = $('reg-email').value.trim(); const pass = $('reg-password').value;
+    if (!negocio) return msgLogin('Escribe el nombre del negocio.');
+    if (!email || !pass) return msgLogin('Llena email y contraseña.');
+    if (pass.length < 6) return msgLogin('La contraseña debe tener al menos 6 caracteres.');
+    msgLogin('Creando cuenta...', 'ok');
+    const { data, error } = await sb.auth.signUp({ email, password: pass, options: { data: { business_name: negocio } } });
+    if (error) return msgLogin(error.message);
+    if (data.user && !data.session) return msgLogin('Cuenta creada. Revisa tu email para confirmar.', 'ok');
+    await entrarApp(data.user);
+}
+
+async function cerrarSesion() {
+    if (realtimeChannel) { await sb.removeChannel(realtimeChannel); realtimeChannel = null; }
+    await sb.auth.signOut(); location.reload();
+}
+
+async function entrarApp(user) {
+    const { data: profile, error } = await sb.from('profiles').select('business_id, businesses(name)').eq('id', user.id).single();
+    if (error || !profile) return msgLogin('Error cargando perfil.');
+    businessId = profile.business_id;
+    $('header-negocio').textContent = profile.businesses?.name || 'Mi Negocio';
+    $('vista-login').classList.add('hidden'); $('vista-app').classList.remove('hidden');
+    $('fecha-operacion').value = hoy();
+    await cargarDia(hoy());
+    setupRealtime();
+}
+
+async function cargarDia(fecha) {
+    $('loading-app').style.display = 'block';
+    let { data, error } = await sb.from('days').select('*').eq('business_id', businessId).eq('date', fecha).maybeSingle();
+    if (error) { console.error(error); $('loading-app').textContent = 'Error: ' + error.message; return; }
+    if (!data) {
+        const ins = await sb.from('days').insert({ business_id: businessId, date: fecha }).select().single();
+        if (ins.error) { console.error(ins.error); $('loading-app').textContent = 'Error: ' + ins.error.message; return; }
+        data = ins.data;
+    }
+    currentDay = data; await recargarTodo(); $('loading-app').style.display = 'none';
+}
+
+// Si el día nuevo no tiene inventario, copia el del último día con stock.
+// Así la lista no se ve vacía al cambiar de día. El stock real de ayer
+// (inicial + entradas - salidas) pasa como inicial de hoy, con entradas/salidas en 0.
+async function copiarStockDiaAnterior(){
+  try{
+    const { data: dias } = await sb.from('days').select('id,date').eq('business_id', businessId).lt('date', currentDay.date).order('date', {ascending:false}).limit(10);
+    if(!dias || !dias.length) return;
+    for(const d of dias){
+      const { data: st } = await sb.from('stock').select('*').eq('day_id', d.id).order('created_at');
+      if(st && st.length){
+        const nuevos = st.map(s=>({ day_id: currentDay.id, nombre: s.nombre, inicial: Math.max(0, Number(s.inicial||0)+Number(s.entradas||0)-Number(s.salidas||0)), entradas: 0, salidas: 0, minimo: s.minimo||0 }));
+        const { data: ins, error } = await sb.from('stock').insert(nuevos).select();
+        if(!error && ins) cacheStock = ins;
+        return;
+      }
+    }
+  }catch(e){ console.error('copiar stock', e); }
+}
+async function recargarTodo() {
+    const [o, s, m, g] = await Promise.all([
+        sb.from('orders').select('*').eq('day_id', currentDay.id).order('created_at'),
+        sb.from('stock').select('*').eq('day_id', currentDay.id).order('created_at'),
+        sb.from('movements').select('*').eq('day_id', currentDay.id).order('created_at'),
+        sb.from('gastos').select('*').eq('day_id', currentDay.id).order('created_at')
+    ]);
+    cacheOrders = o.data || []; cacheStock = s.data || []; cacheMovs = m.data || []; cacheGastos = g.data || [];
+    if (!cacheStock.length) await copiarStockDiaAnterior();
+    renderTodo();
+}
+
+async function cambiarFechaOperacion() { await cargarDia($('fecha-operacion').value || hoy()); }
+
+function setupRealtime() {
+    if (realtimeChannel) sb.removeChannel(realtimeChannel);
+    realtimeChannel = sb.channel('realtime-' + currentDay.id)
+        .on('postgres_changes', { event:'*', schema:'public', table:'orders' }, () => recargarTodo())
+        .on('postgres_changes', { event:'*', schema:'public', table:'stock' }, () => recargarTodo())
+        .on('postgres_changes', { event:'*', schema:'public', table:'movements' }, () => recargarTodo())
+        .on('postgres_changes', { event:'*', schema:'public', table:'gastos' }, () => recargarTodo())
+        .subscribe();
+}
+
+function abrirPestana(id, btn) {
+    document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    $(id).classList.add('active'); btn.classList.add('active'); renderTodo();
+}
+
+function cambiarTipoServicio() {
+    const tipo = $('orden-tipo-servicio').value;
+    menuActual = MENU.filter(item => tipo === 'Consumo en Establecimiento' ? item.precio_local !== null : item.precio_llevar !== null);
+    
+    $('orden-platillo').innerHTML = menuActual.map((it, i) => {
+        const precio = tipo === 'Consumo en Establecimiento' ? it.precio_local : it.precio_llevar;
+        const nombreReal = tipo === 'Consumo en Establecimiento' ? (it.n_local || it.nombre) : (it.n_llevar || it.nombre);
+        const precioTxt = it.nombre === 'Otros' ? '' : ` — ${money(precio)}`;
+        return `<option value="${i}">${nombreReal}${precioTxt}</option>`;
+    }).join('');
+    actualizarVistaPreviaItem();
+}
+
+function obtenerPrecioActual(item) {
+    const tipo = $('orden-tipo-servicio').value;
+    if (item.nombre === 'Otros') {
+        return parseFloat($('orden-precio-manual').value) || 0;
+    }
+    return tipo === 'Consumo en Establecimiento' ? item.precio_local : item.precio_llevar;
+}
+
+function actualizarVistaPreviaItem() {
+    const idx = parseInt($('orden-platillo').value)||0; 
+    const c = parseInt($('orden-cantidad').value)||1; 
+    const e = parseInt($('orden-extra-cant').value)||0; 
+    const pExtra = parseFloat($('orden-extra-precio').value) || 0;
+    const it = menuActual[idx];
+    if (!it) return;
+    
+    const tipo = $('orden-tipo-servicio').value;
+    const nombreReal = tipo === 'Consumo en Establecimiento' ? (it.n_local || it.nombre) : (it.n_llevar || it.nombre);
+    
+    const esManual = it.nombre === 'Otros';
+    $('group-precio-manual').style.display = esManual ? 'block' : 'none';
+    
+    const precioBase = obtenerPrecioActual(it);
+    const sub = (precioBase * c) + (e * pExtra);
+    
+    $('preview-item-nombre').textContent = `${c} × ${nombreReal}`;
+    $('preview-item-detalle').textContent = e > 0 ? `${money(precioBase)} c/u + ${e} extra(s) a ${money(pExtra)}` : `${money(precioBase)} c/u`;
+    $('preview-item-subtotal').textContent = money(sub);
+}
+
+function agregarPlatilloAOrden() {
+    if (currentDay?.cerrado) return alert('Día cerrado.');
+    const idx = parseInt($('orden-platillo').value)||0; 
+    const c = parseInt($('orden-cantidad').value)||1; 
+    const e = parseInt($('orden-extra-cant').value)||0; 
+    const pExtra = parseFloat($('orden-extra-precio').value) || 0;
+    const it = menuActual[idx];
+    if (!it) return;
+    
+    const tipo = $('orden-tipo-servicio').value;
+    const nombreReal = tipo === 'Consumo en Establecimiento' ? (it.n_local || it.nombre) : (it.n_llevar || it.nombre);
+    
+    const precioBase = obtenerPrecioActual(it);
+    const subtotal = (precioBase * c) + (e * pExtra);
+    
+    ordenEnCursoItems.push({ 
+        id: Date.now()+Math.random(), 
+        nombre: nombreReal, 
+        categoria: it.categoria, 
+        precioUnitario: precioBase, 
+        cantidad: c, 
+        extrasCant: e, 
+        precioExtraUnitario: pExtra,
+        subtotal 
+    });
+    
+    $('orden-cantidad').value = '1'; 
+    $('orden-extra-cant').value = '0'; 
+    $('orden-extra-precio').value = '10'; 
+    if ($('group-precio-manual').style.display === 'block') {
+        $('orden-precio-manual').value = '0';
+    }
+    actualizarVistaPreviaItem(); 
+    renderOrdenEnCurso();
+}
+
+function quitarItemOrden(id) { ordenEnCursoItems = ordenEnCursoItems.filter(i => i.id !== id); renderOrdenEnCurso(); }
+function calcSubtotal() { return ordenEnCursoItems.reduce((s,i)=>s+i.subtotal,0); }
+function calcPropina() { const v = parseFloat($('orden-propina').value); return isNaN(v)||v<0 ? 0 : v; }
+function calcTotal() { return calcSubtotal() + calcPropina(); }
+
+function renderOrdenEnCurso() {
+    const cont = $('lista-orden-actual'); $('total-orden-actual').textContent = money(calcTotal());
+    if (!ordenEnCursoItems.length) { cont.innerHTML = '<div class="item-meta">Sin platillos aún.</div>'; return; }
+    cont.innerHTML = ordenEnCursoItems.map(i => {
+        const extraTxt = i.extrasCant > 0 ? `+ ${i.extrasCant} extra(s) (${money(i.extrasCant * (i.precioExtraUnitario || 10))})` : 'Sin extras';
+        return `<div class="item-row"><div><strong>${i.cantidad} × ${i.nombre}</strong><div class="item-meta">${extraTxt}</div></div><div style="display:flex;gap:8px;align-items:center;"><strong>${money(i.subtotal)}</strong><button class="btn btn-danger" onclick="quitarItemOrden(${i.id})">✕</button></div></div>`;
+    }).join('');
+}
+
+async function guardarOrden() {
+    if (currentDay?.cerrado) return alert('Día cerrado.');
+    const cliente = $('orden-cliente').value.trim();
+    if (!cliente) return alert('Escribe el nombre del cliente.');
+    if (!ordenEnCursoItems.length) return alert('Agrega al menos un platillo.');
+    const tipoServicio = $('orden-tipo-servicio').value;
+    const folio = `#${String(currentDay.folio_siguiente).padStart(3,'0')}`;
+    const propina = calcPropina(); const subtotal = calcSubtotal(); const total = subtotal + propina;
+    
+    // NUEVOS CAMPOS
+    const telCliente = $('orden-telefono-cliente').value.trim();
+    const direccion = $('orden-direccion').value.trim();
+
+    const upd = await sb.from('days').update({ folio_siguiente: currentDay.folio_siguiente + 1 }).eq('id', currentDay.id);
+    if (upd.error) return alert('Error actualizando folio: ' + upd.error.message);
+
+    const ins = await sb.from('orders').insert({ 
+        day_id: currentDay.id, folio, hora: hora(), cliente, tipo_servicio: tipoServicio, 
+        notas: $('orden-notas').value.trim(), pago: $('orden-pago').value, propina, subtotal, total, items: ordenEnCursoItems,
+        telefono_cliente: telCliente, direccion: direccion
+    });
+    if (ins.error) return alert('Error guardando orden: ' + ins.error.message);
+    
+    currentDay.folio_siguiente++; ordenEnCursoItems = []; 
+    $('orden-cliente').value = ''; $('orden-notas').value = ''; $('orden-propina').value = '0';
+    $('orden-telefono-cliente').value = ''; $('orden-direccion').value = '';
+    renderOrdenEnCurso(); await recargarTodo();
+}
+
+async function eliminarOrden(id) { if (currentDay?.cerrado) return alert('Día cerrado.'); if (!confirm('¿Eliminar orden?')) return; await sb.from('orders').delete().eq('id', id); await recargarTodo(); }
+
+// NUEVO FORMATO DE NOTA (Limpio para WhatsApp)
+function formatearNota(o) {
+    const L=[];
+    L.push(`*LA TRADICIÓN CENADURÍA*`);
+    L.push(``);
+    L.push(`*Folio:* ${o.folio || '—'}`);
+    L.push(`*Fecha:* ${$('fecha-operacion').value.split('-').reverse().join('/')} | *Hora:* ${o.hora || ''}`);
+    L.push(`*Cliente/Mesa:* ${o.cliente}`);
+    L.push(`*Servicio:* ${o.tipo_servicio || '—'}`);
+    L.push(`--------------------------------`);
+    
+    (o.items||[]).forEach(i => { 
+        let ex = '';
+        if(i.extrasCant > 0) {
+            ex = ` (+${i.extrasCant} extra)`;
+        }
+        L.push(`▪️ ${i.cantidad} × ${i.nombre}${ex}  =  *${money(i.subtotal)}*`); 
+    });
+    
+    L.push(`--------------------------------`); 
+    L.push(`*Subtotal:* ${money(o.subtotal ?? o.total)}`); 
+    if (o.propina) L.push(`*Propina:* ${money(o.propina)}`);
+    L.push(`*TOTAL:* *${money(o.total)}*`); 
+    L.push(`--------------------------------`);
+    L.push(`*Pago:* ${o.pago}`); 
+    
+    // AQUÍ SOLO AGREGAMOS DIRECCION Y TELEFONO SI EXISTEN
+    if (o.telefono_cliente) L.push(`*Teléfono:* ${o.telefono_cliente}`);
+    if (o.direccion) L.push(`*Dirección:* ${o.direccion}`);
+    if (o.notas) L.push(`*Notas:* ${o.notas}`);
+    
+    L.push(``);
+    L.push(`¡Gracias por su preferencia!`); 
+    return L.join('\n');
+}
+
+function renderNotaSeleccionada() {
+    const sel = $('selector-nota-orden'), box = $('texto-nota-cliente');
+    if (!cacheOrders.length) { sel.innerHTML = '<option value="">Sin órdenes</option>'; box.textContent = 'Sin órdenes en esta fecha.'; return; }
+    const prev = sel.value;
+    sel.innerHTML = cacheOrders.map(o => `<option value="${o.id}">${o.folio||''} ${o.hora} — ${o.cliente} (${money(o.total)})</option>`).join('');
+    sel.value = (prev && cacheOrders.some(o=>o.id===prev)) ? prev : cacheOrders[cacheOrders.length-1].id;
+    const o = cacheOrders.find(x => x.id === sel.value) || cacheOrders[0]; box.textContent = formatearNota(o);
+}
+
+function imprimirNota() { window.print(); }
+function descargarNotaTxt() { const t = $('texto-nota-cliente').textContent; const blob = new Blob([t], {type:'text/plain;charset=utf-8'}); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `Nota_${$('fecha-operacion').value}.txt`; a.click(); }
+function enviarNotaWhatsApp() { const t = $('texto-nota-cliente').textContent; const tel = ($('wa-telefono').value||'').replace(/\D/g,''); const url = tel ? `https://wa.me/52${tel}?text=${encodeURIComponent(t)}` : `https://wa.me/?text=${encodeURIComponent(t)}`; window.open(url, '_blank'); }
+
+function stockActual(s) { return (s.inicial||0) + (s.entradas||0) - (s.salidas||0); }
+async function guardarStockDiario() {
+    if (currentDay?.cerrado) return alert('Día cerrado.');
+    const nombre = $('inv-insumo').value.trim(); if (!nombre) return alert('Escribe el insumo.');
+    const inicial = parseInt($('inv-stock-inicial').value)||0; const minimo = parseInt($('inv-minimo').value)||0;
+    const existe = cacheStock.find(s => s.nombre.toLowerCase() === nombre.toLowerCase()); let r;
+    if (existe) r = await sb.from('stock').update({ inicial, minimo }).eq('id', existe.id);
+    else r = await sb.from('stock').insert({ day_id: currentDay.id, nombre, inicial, minimo, entradas:0, salidas:0 });
+    if (r.error) return alert(r.error.message);
+    $('inv-insumo').value = ''; $('inv-stock-inicial').value = '0'; await recargarTodo();
+}
+
+async function registrarMovimientoDiario() {
+    if (currentDay?.cerrado) return alert('Día cerrado.');
+    const id = $('mov-insumo').value; const tipo = $('mov-tipo').value; const cant = parseInt($('mov-cantidad').value); const motivo = $('mov-motivo').value.trim();
+    const s = cacheStock.find(x => x.id === id);
+    if (!s) return alert('Selecciona un insumo.'); if (!cant || cant < 1) return alert('Cantidad inválida.');
+    if (tipo === 'salida' && cant > stockActual(s)) return alert(`No hay suficiente stock. Disponible: ${stockActual(s)}.`);
+    const nuevos = { entradas: tipo==='entrada' ? s.entradas+cant : s.entradas, salidas: tipo==='salida' ? s.salidas+cant : s.salidas };
+    const up = await sb.from('stock').update(nuevos).eq('id', s.id); if (up.error) return alert(up.error.message);
+    await sb.from('movements').insert({ day_id: currentDay.id, hora: hora(), insumo: s.nombre, tipo, cantidad: cant, motivo: motivo || (tipo==='entrada'?'Entrada':'Salida') });
+    $('mov-cantidad').value = '1'; $('mov-motivo').value = ''; await recargarTodo();
+}
+
+async function eliminarInsumo(id) { if (currentDay?.cerrado) return alert('Día cerrado.'); if (!confirm('¿Eliminar insumo?')) return; await sb.from('stock').delete().eq('id', id); await recargarTodo(); }
+
+async function actualizarEfectivoContado(v) { const r = await sb.from('days').update({ efectivo_contado: parseFloat(v)||0 }).eq('id', currentDay.id); if (r.error) console.error(r.error); currentDay.efectivo_contado = parseFloat(v)||0; renderCorte(); }
+
+async function agregarGastoDia() {
+    if (currentDay?.cerrado) return alert('Día cerrado.');
+    const c = $('gasto-concepto').value.trim(); const m = parseFloat($('gasto-monto').value);
+    if (!c || !m || m <= 0) return alert('Concepto y monto válidos.');
+    const r = await sb.from('gastos').insert({ day_id: currentDay.id, hora: hora(), concepto: c, monto: m });
+    if (r.error) return alert(r.error.message);
+    $('gasto-concepto').value = ''; $('gasto-monto').value = ''; await recargarTodo();
+}
+
+async function eliminarGasto(id) { if (currentDay?.cerrado) return alert('Día cerrado.'); if (!confirm('¿Eliminar gasto?')) return; await sb.from('gastos').delete().eq('id', id); await recargarTodo(); }
+
+function renderCorte() {
+    const num = cacheOrders.length;
+    const ef = cacheOrders.filter(o=>o.pago==='Efectivo').reduce((s,o)=>s+Number(o.total),0);
+    const tj = cacheOrders.filter(o=>o.pago==='Tarjeta de crédito' || o.pago==='Tarjeta de débito').reduce((s,o)=>s+Number(o.total),0);
+    const tr = cacheOrders.filter(o=>o.pago==='Transferencia bancaria').reduce((s,o)=>s+Number(o.total),0);
+    const totalV = ef + tj + tr; 
+    const prop = cacheOrders.reduce((s,o)=>s+Number(o.propina||0),0);
+    const gastos = cacheGastos.reduce((s,g)=>s+Number(g.monto),0); const esperado = ef - gastos;
+    const contado = parseFloat($('corte-efectivo-contado').value)||0; const dif = contado - esperado;
+
+    $('corte-num-ordenes').textContent = num; 
+    $('corte-efectivo').textContent = money(ef); 
+    $('corte-tarjetas').textContent = money(tj);
+    $('corte-transferencia').textContent = money(tr);
+    $('corte-total-ventas').textContent = money(totalV); 
+    $('corte-propinas').textContent = money(prop); 
+    $('corte-total-gastos').textContent = money(gastos);
+    $('corte-efectivo-esperado').textContent = money(esperado); 
+    $('corte-diferencia').textContent = money(dif);
+
+    const porCat = {}; cacheOrders.forEach(o => (o.items||[]).forEach(i => { const c = i.categoria || 'Otros'; porCat[c] = (porCat[c]||0) + Number(i.subtotal||0); }));
+    $('corte-desglose-categorias').innerHTML = Object.keys(porCat).length ? Object.keys(porCat).sort().map(c => `<div class="cat-line"><span>${c}</span><strong>${money(porCat[c])}</strong></div>`).join('') : '<div class="item-meta">Sin ventas.</div>';
+
+    const A=40, sep='='.repeat(A), guion='-'.repeat(A);
+    $('resumen-corte-txt').textContent = [sep, '   CORTE DE CAJA', `Fecha: ${$('fecha-operacion').value}`, sep, 
+        lineaTicket('Órdenes:', num, A), guion, 
+        lineaTicket('Ventas efectivo:', money(ef), A), 
+        lineaTicket('Ventas tarjetas:', money(tj), A),
+        lineaTicket('Ventas transferencia:', money(tr), A), 
+        lineaTicket('Total ventas:', money(totalV), A), 
+        lineaTicket('Propinas:', money(prop), A), guion, 
+        lineaTicket('Gastos:', money(gastos), A), 
+        lineaTicket('Esperado (Efectivo):', money(esperado), A), 
+        lineaTicket('Contado (Efectivo):', money(contado), A), 
+        lineaTicket('Diferencia:', money(dif), A), sep].join('\n');
+
+    $('tabla-gastos-dia').innerHTML = cacheGastos.length ? cacheGastos.map(g=>`<tr><td>${g.hora}</td><td>${g.concepto}</td><td class="num">${money(g.monto)}</td><td><button class="btn btn-danger" onclick="eliminarGasto('${g.id}')">✕</button></td></tr>`).join('') : '<tr><td colspan="4" class="item-meta">Sin gastos.</td></tr>';
+}
+
+function descargarCorteTxt() { const t = $('resumen-corte-txt').textContent; const blob = new Blob([t], {type:'text/plain;charset=utf-8'}); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `Corte_${$('fecha-operacion').value}.txt`; a.click(); }
+
+async function cerrarDia() { if (!confirm('¿Cerrar el día? No se podrá editar.')) return; const r = await sb.from('days').update({ cerrado: true }).eq('id', currentDay.id); if (r.error) return alert(r.error.message); currentDay.cerrado = true; alert('✅ Día cerrado.'); renderTodo(); }
+async function reabrirDia() { if (!confirm('¿Reabrir el día?')) return; const r = await sb.from('days').update({ cerrado: false }).eq('id', currentDay.id); if (r.error) return alert(r.error.message); currentDay.cerrado = false; alert('🔓 Día reabierto.'); renderTodo(); }
+
+function esRopa(nombre){
+  const n = String(nombre||'').toLowerCase();
+  const claves = ['vestido','falda','blusa','sueter','suéter','pantalon','pantalón','chamarra','abrigo','conjunto','mallon','mallón','short','top','clows','perla','olivo','buza','camisa','sudadera','pants','leggins','jumpsuit','overol','chaleco','cardigan','crop','body','polo','lencera','love tree','milk honey','active usa','okboth','mio mio','spedro','showtley','coco moda','red queen','haute monde','ita moda','muni','myself','bali','sublime','lucky claver','aimy','lulu white','the new','piedras','liso','rallado','asimétrico','tortuga','punto'];
+  return claves.some(k=>n.includes(k));
+}
+async function limpiarDatosPrueba(){
+  if(!businessId) return alert('Entra primero con tu cuenta.');
+  if(!confirm('¿Borrar de La Tradición TODA la ropa de Yass (vestidos, faldas, blusas...) en Stock, Movimientos y Órdenes? La comida no se toca. Esta acción no se puede deshacer.')) return;
+  const box = $('limpieza-resultado');
+  const boxInv = $('limpieza-inventario-resultado');
+  box.innerHTML = '<div class="item-meta">Limpiando...</div>';
+  if(boxInv) boxInv.innerHTML = '<div class="item-meta">Limpiando...</div>';
+  try{
+    const { data: dias, error: e1 } = await sb.from('days').select('id,date').eq('business_id', businessId).order('date');
+    if(e1) throw e1;
+    const ids = (dias||[]).map(d=>d.id);
+    if(!ids.length){ box.textContent='No hay días.'; return; }
+    let stockBorrado=0, movBorrado=0, ordenesBorradas=0, ordenesAjustadas=0;
+    // Stock por día
+    for(let i=0;i<ids.length;i+=20){
+      const lote = ids.slice(i,i+20);
+      const { data: st } = await sb.from('stock').select('id,nombre').in('day_id', lote);
+      const mal = (st||[]).filter(s=>esRopa(s.nombre));
+      for(const s of mal){ await sb.from('stock').delete().eq('id', s.id); stockBorrado++; }
+      const { data: mv } = await sb.from('movements').select('id,insumo').in('day_id', lote);
+      const malM = (mv||[]).filter(m=>esRopa(m.insumo));
+      for(const m of malM){ await sb.from('movements').delete().eq('id', m.id); movBorrado++; }
+    }
+    // Órdenes
+    for(let i=0;i<ids.length;i+=20){
+      const lote = ids.slice(i,i+20);
+      const { data: ords } = await sb.from('orders').select('*').in('day_id', lote);
+      for(const o of (ords||[])){
+        const items = o.items||[];
+        if(!items.length) continue;
+        const ropa = items.filter(it=>esRopa(it.nombre) || (it.categoria||'').toLowerCase().includes('vestido') || (it.categoria||'').toLowerCase().includes('falda'));
+        if(!ropa.length) continue;
+        if(ropa.length===items.length){
+          await sb.from('orders').delete().eq('id', o.id); ordenesBorradas++;
+        } else {
+          const resto = items.filter(it=>!ropa.includes(it));
+          const nuevoTotal = resto.reduce((s,it)=>s+Number(it.subtotal||0),0) + Number(o.propina||0);
+          await sb.from('orders').update({ items: resto, total: nuevoTotal }).eq('id', o.id); ordenesAjustadas++;
+        }
+      }
+    }
+    box.innerHTML = '<div class="item-meta">✅ Limpieza terminada.<br>Stock ropa borrado: '+stockBorrado+'<br>Movimientos ropa borrados: '+movBorrado+'<br>Órdenes solo de ropa borradas: '+ordenesBorradas+'<br>Órdenes mixtas ajustadas: '+ordenesAjustadas+'<br>Ahora genera el reporte otra vez, ya no deben salir vestidos ni faldas.</div>';
+    if(boxInv) boxInv.innerHTML = box.innerHTML;
+    await recargarTodo();
+  }catch(e){ box.textContent='Error: '+(e.message||e); }
+}
+async function generarReporte(){
+  const desde = $('rep-desde').value;
+  const hasta = $('rep-hasta').value;
+  const box = $('rep-resultado');
+  if(!desde || !hasta) return alert('Elige fecha Desde y Hasta.');
+  if(desde > hasta) return alert('La fecha Desde no puede ser mayor que Hasta.');
+  if(!businessId) return alert('Entra primero con tu cuenta.');
+  box.innerHTML = '<div class="item-meta">Buscando ventas...</div>';
+  const { data: dias, error: e1 } = await sb.from('days').select('id,date').eq('business_id', businessId).gte('date', desde).lte('date', hasta).order('date');
+  if(e1) { box.innerHTML = 'Error: '+e1.message; return; }
+  if(!dias || !dias.length){ box.innerHTML = '<div class="item-meta">No hay días registrados en ese periodo.</div>'; $('rep-txt').textContent='Sin ventas en ese periodo.'; return; }
+  const ids = dias.map(d=>d.id);
+  const { data: orders, error: e2 } = await sb.from('orders').select('*').in('day_id', ids).order('created_at');
+  if(e2){ box.innerHTML='Error: '+e2.message; return; }
+  const { data: gastos } = await sb.from('gastos').select('*').in('day_id', ids);
+  const ords = orders||[]; const gst = gastos||[];
+  const total = ords.reduce((s,o)=>s+Number(o.total||0),0);
+  const prop = ords.reduce((s,o)=>s+Number(o.propina||0),0);
+  const gasTotal = gst.reduce((s,g)=>s+Number(g.monto||0),0);
+  const neto = total - gasTotal;
+  const porPago = {}; const porCat = {}; const porProd = {}; const porDia = {};
+  ords.forEach(o=>{
+    porPago[o.pago||'—']=(porPago[o.pago||'—']||0)+Number(o.total||0);
+    (o.items||[]).forEach(i=>{
+      const c=i.categoria||'Otros'; porCat[c]=(porCat[c]||0)+Number(i.subtotal||0);
+      const n=i.nombre||'—'; porProd[n]=porProd[n]||{cant:0,total:0}; porProd[n].cant+=Number(i.cantidad||0); porProd[n].total+=Number(i.subtotal||0);
+    });
+  });
+  const mapaDia={}; dias.forEach(d=>mapaDia[d.id]=d.date);
+  ords.forEach(o=>{ const f=mapaDia[o.day_id]||'—'; porDia[f]=(porDia[f]||0)+Number(o.total||0); });
+  const prom = ords.length? total/ords.length:0;
+  const top = Object.entries(porProd).sort((a,b)=>b[1].total-a[1].total).slice(0,5);
+  const diasConVenta = Object.keys(porDia).length;
+  box.innerHTML = '<div class="grid-3" style="margin-bottom:14px">'
+    + '<div class="kpi"><div class="lbl">Total ventas</div><div class="val" style="color:var(--success)">'+money(total)+'</div></div>'
+    + '<div class="kpi"><div class="lbl">Órdenes</div><div class="val">'+ords.length+'</div></div>'
+    + '<div class="kpi"><div class="lbl">Ticket promedio</div><div class="val">'+money(prom)+'</div></div>'
+    + '<div class="kpi"><div class="lbl">Gastos</div><div class="val" style="color:var(--danger)">'+money(gasTotal)+'</div></div>'
+    + '<div class="kpi"><div class="lbl">Neto (ventas - gastos)</div><div class="val">'+money(neto)+'</div></div>'
+    + '<div class="kpi"><div class="lbl">Días con venta</div><div class="val">'+diasConVenta+' de '+dias.length+'</div></div></div>'
+    + '<div class="grid-2"><div><h3 style="margin-bottom:8px">Por método de pago</h3>'+(Object.keys(porPago).length?Object.keys(porPago).map(k=>'<div class="cat-line"><span>'+k+'</span><strong>'+money(porPago[k])+'</strong></div>').join(''):'<div class="item-meta">Sin ventas.</div>')+'</div>'
+    + '<div><h3 style="margin-bottom:8px">Por categoría</h3>'+(Object.keys(porCat).length?Object.keys(porCat).sort((a,b)=>porCat[b]-porCat[a]).map(k=>'<div class="cat-line"><span>'+k+'</span><strong>'+money(porCat[k])+'</strong></div>').join(''):'<div class="item-meta">Sin ventas.</div>')+'</div></div>'
+    + '<h3 style="margin:14px 0 8px">Top 5 más vendidos</h3>'
+    + (top.length?top.map(function(e){return '<div class="cat-line"><span>'+e[1].cant+' × '+e[0]+'</span><strong>'+money(e[1].total)+'</strong></div>'}).join(''):'<div class="item-meta">Sin ventas.</div>')
+    + '<h3 style="margin:14px 0 8px">Por día</h3>'
+    + (Object.keys(porDia).sort().map(f=>'<div class="cat-line"><span>'+f+'</span><strong>'+money(porDia[f])+'</strong></div>').join('')||'<div class="item-meta">Sin ventas.</div>');
+  const L=[];
+  L.push('LA TRADICIÓN CENADURÍA — REPORTE DE VENTAS');
+  L.push('Periodo: '+desde+' a '+hasta);
+  L.push('----------------------------------------');
+  L.push('Total ventas: '+money(total));
+  L.push('Órdenes: '+ords.length);
+  L.push('Ticket promedio: '+money(prom));
+  L.push('Propinas: '+money(prop));
+  L.push('Gastos: '+money(gasTotal));
+  L.push('Neto: '+money(neto));
+  L.push('Días con venta: '+diasConVenta+' de '+dias.length);
+  L.push('');
+  L.push('Por pago:'); Object.keys(porPago).forEach(k=>L.push('  '+k+': '+money(porPago[k])));
+  L.push('Por categoría:'); Object.keys(porCat).forEach(k=>L.push('  '+k+': '+money(porCat[k])));
+  L.push('Top 5:'); top.forEach(function(e){L.push('  '+e[1].cant+' x '+e[0]+': '+money(e[1].total))});
+  L.push('Por día:'); Object.keys(porDia).sort().forEach(f=>L.push('  '+f+': '+money(porDia[f])));
+  $('rep-txt').textContent = L.join('\n');
+}
+function reporteUltimos(diasAtras){
+  const hoyD = new Date(); const ini = new Date(); ini.setDate(hoyD.getDate()-diasAtras+1);
+  const fmt = d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+  $('rep-desde').value = fmt(ini); $('rep-hasta').value = fmt(hoyD); generarReporte();
+}
+function descargarReporteTxt(){ const t=$('rep-txt').textContent; const blob=new Blob([t],{type:'text/plain;charset=utf-8'}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='Reporte_'+($('rep-desde').value||'ventas')+'_a_'+($('rep-hasta').value||'')+'.txt'; a.click(); }
+
+function renderTodo() {
+    $('tabla-ordenes-dia').innerHTML = cacheOrders.length ? cacheOrders.map(o=>{ 
+        const det = (o.items||[]).map(i=>`${i.cantidad}×${i.nombre}${i.extrasCant > 0 ? ` (+${i.extrasCant} ext)` : ''}`).join(', '); 
+        const badgeTipo = o.tipo_servicio === 'Para Llevar' ? '🥡' : '🍽️';
+        return `<tr><td><span class="badge badge-folio">${o.folio||'—'}</span></td><td>${o.hora}</td><td><strong>${o.cliente}</strong></td><td title="${o.tipo_servicio}">${badgeTipo} ${o.tipo_servicio || ''}</td><td>${det}</td><td>${o.pago}</td><td class="num"><strong>${money(o.total)}</strong></td><td><button class="btn btn-danger" onclick="eliminarOrden('${o.id}')">✕</button></td></tr>`; 
+    }).join('') : '<tr><td colspan="8" class="item-meta">Sin órdenes.</td></tr>';
+
+    renderNotaSeleccionada();
+
+    $('mov-insumo').innerHTML = cacheStock.length ? cacheStock.map(s=>`<option value="${s.id}">${s.nombre} (${stockActual(s)})</option>`).join('') : '<option value="">Sin insumos</option>';
+    $('tabla-stock-dia').innerHTML = cacheStock.length ? cacheStock.map(s=>{ const a = stockActual(s); const bajo = a <= (s.minimo||0); return `<tr><td><strong>${s.nombre}</strong></td><td class="num">${s.inicial}</td><td class="num">+${s.entradas}</td><td class="num">-${s.salidas}</td><td class="num"><strong>${a}</strong></td><td><span class="badge ${bajo?'badge-low':'badge-ok'}">${bajo?'Bajo':'OK'}</span></td><td><button class="btn btn-danger" onclick="eliminarInsumo('${s.id}')">✕</button></td></tr>`; }).join('') : '<tr><td colspan="7" class="item-meta">Sin insumos.</td></tr>';
+
+    $('tabla-movimientos-dia').innerHTML = cacheMovs.length ? cacheMovs.map(m=>`<tr><td>${m.hora}</td><td>${m.insumo}</td><td>${m.tipo==='entrada'?'Entrada (+)':'Salida (-)'}</td><td class="num">${m.cantidad}</td><td>${m.motivo}</td></tr>`).join('') : '<tr><td colspan="5" class="item-meta">Sin movimientos.</td></tr>';
+
+    $('corte-efectivo-contado').value = currentDay?.efectivo_contado || '';
+    renderCorte();
+}
+
+(async function init() {
+    setTipoServicio('Consumo en Establecimiento'); 
+    renderOrdenEnCurso();
+    const { data: { session } } = await sb.auth.getSession();
+    if (session) await entrarApp(session.user);
+    sb.auth.onAuthStateChange((event) => { if (event === 'SIGNED_OUT') location.reload(); });
+})();
+</script>
+</body>
+</html>
